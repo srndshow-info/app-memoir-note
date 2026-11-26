@@ -5,6 +5,7 @@ import { Drive } from './drive.mjs';
 import { createEntries } from './entries.mjs';
 import { shrinkPhoto, createGallery } from './photos.mjs';
 import { composeMemory } from './compose-memory.mjs';
+import { editMemory } from './edit-memory.mjs';
 
 export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, window = globalThis.window, document = globalThis.document,
   fetcher = globalThis.fetch, now = Date.now, urls = globalThis.URL, resize = shrinkPhoto, registerWorker = true } = {}) {
@@ -22,7 +23,7 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
   const drive = new Drive(store, () => { store.state.session = null; store.save(); announce('もう一度ログインしてください。'); }, fetcher);
   let refreshUpdates = () => {}, data = normalizeMemoir(null), view = 'today', selected = null, query = '', listPosition = 0;
   let disposeView = () => {}, loadVersion = 0, busyPhotos = false, disposed = false, popupClient = null;
-  let busyCreate = false, candidates = memoryCandidates([]);
+  let busyCreate = false, busyPhotoNote = null, editReturn = 'note', candidates = memoryCandidates([]);
   const entries = createEntries(store, drive, { demo, now, onChange: () => refreshUpdates() });
   $('mode-label').textContent = demo ? 'デモ' : '';
   const isLoggedIn = () => validSession(store.state.session, now());
@@ -63,7 +64,7 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
   function render() {
     disposeView(); disposeView = () => {}; refreshUpdates = () => {};
     main.replaceChildren();
-    for (const tab of ['today', 'list', 'settings']) $('tab-' + tab).setAttribute('aria-current', view === tab || (['note', 'create'].includes(view) && tab === 'list') ? 'page' : 'false');
+    for (const tab of ['today', 'list', 'settings']) $('tab-' + tab).setAttribute('aria-current', view === tab || (['note', 'create', 'edit'].includes(view) && tab === 'list') ? 'page' : 'false');
     if (view === 'settings') return renderSettings();
     if (!demo && !isLoggedIn() && !data.notes.length && !entries.creations().length && !store.state.drafts[entries.scope()]) {
       main.append(el('h1', '思い出を、ひとつずつ。'), el('p', 'Google ドライブの思い出ノートを開きます。'), button('設定でログインする', () => navigate('settings'), 'primary')); return;
@@ -72,6 +73,15 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
     if (view === 'create') {
       disposeView = composeMemory({ document, window, main, el, button, entries, candidates, now, urls, resize, submitMemory, navigate, announce });
       return;
+    }
+    if (view === 'edit') {
+      const note = data.notes.find(note => note.id === selected?.id);
+      if (!note) { main.append(el('p', 'ノートが書き出しにありません。'), button('一覧を見る', () => navigate('list'))); return; }
+      const editor = editMemory({ main, el, button, entries, candidates, note,
+        currentNote: () => data.notes.find(item => item.id === note.id),
+        canEdit: () => !entries.editBlocked(note.id) && busyPhotoNote !== note.id,
+        back: () => navigate(editReturn, note), reopen: () => navigate('edit', note) });
+      refreshUpdates = editor.refresh; return;
     }
     if (view === 'note') {
       selected = pendingNotes(data.notes, entries.creations()).find(note => note.id === selected?.id) || selected;
@@ -132,7 +142,14 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
   }
   function renderNote(note, hook = '') {
     if (hook) main.append(el('p', hook, 'small-hook'));
-    main.append(el('h1', note.title), el('p', note.date, 'date'), el('p', note.meta, 'meta'), el('div', note.body, 'note-body'));
+    const meta = el('p', note.meta, 'meta'), body = el('div', note.body, 'note-body');
+    main.append(el('h1', note.title), el('p', note.date, 'date'), meta, body);
+    const edit = button('直す', () => {
+      if (entries.editBlocked(note.id) || busyPhotoNote === note.id) return;
+      editReturn = view; navigate('edit', note);
+    });
+    const editHint = el('p', '', 'muted');
+    if (!note.creation && data.notes.some(item => item.id === note.id)) main.append(edit, editHint);
     const updates = el('section', '', 'updates'); updates.setAttribute('aria-label', '追記と反映待ち'); updates.setAttribute('aria-live', 'polite'); main.append(updates);
     const strip = el('div', '', 'photo-strip'); strip.setAttribute('aria-label', '思い出の写真'); main.append(strip);
     const gallery = createGallery({ document, window, container: strip, photos: note.photos, loadBlob, urls });
@@ -142,6 +159,23 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
       const rows = entries.forNote(note.id), ids = new Set(rows.map(row => row.event.id));
       const creation = rows.find(row => row.event.kind === 'create');
       const blocked = entries.blocked(note.id);
+      edit.disabled = entries.editBlocked(note.id) || busyPhotoNote === note.id;
+      editHint.textContent = edit.disabled ? 'Mac に届いてから直せます' : '';
+      const pendingEdit = rows.find(row => row.event.kind === 'edit' && !row.reason);
+      meta.textContent = pendingEdit ? pendingEdit.event.meta : note.meta;
+      body.textContent = pendingEdit ? pendingEdit.event.body : note.body;
+      for (const row of rows.filter(row => row.event.kind === 'edit')) {
+        updates.append(el('p', row.reason ? `Mac で直せませんでした: ${row.reason}` : 'Mac に届くのを待っています', 'banner'));
+        if (row.reason) {
+          const confirm = el('section', '', 'confirm'); confirm.hidden = true;
+          confirm.append(el('p', 'この端末の修正記録を消しますか？ Mac や Drive の記録は消しません。'),
+            button('この記録を消す（確認）', () => { entries.removeRejected(row.event.id); }), button('キャンセル', () => { confirm.hidden = true; }));
+          updates.append(button('直した中身を写す', async () => {
+            try { await window.navigator.clipboard.writeText(`${row.event.meta}\n\n${row.event.body}`); announce('3 行目と本文を写しました。'); }
+            catch { announce('直した中身を写せませんでした。もう一度お試しください。'); }
+          }), button('この記録を消す', () => { confirm.hidden = false; }), confirm);
+        } else updates.append(el('p', row.status === 'sent' ? '送信済み・ノートへの反映待ち' : `未送信${row.error ? `：${row.error}` : ''}`, 'muted'), el('p', 'Mac に届いてから書き足せます', 'muted'));
+      }
       submit.disabled = blocked || textLength(input.value) > 2000; input.disabled = blocked; file.disabled = blocked || busyPhotos;
       if (creation) {
         updates.append(el('p', creationMessage(creation), 'banner'));
@@ -197,8 +231,8 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
     const errors = el('div', '', 'form-message'); errors.setAttribute('role', 'status');
     file.addEventListener('change', async () => {
       if (busyPhotos) return;
-      if (entries.blocked(note.id)) { announce('ノートを送ってから書き足せます'); return; }
-      const files = Array.from(file.files || []); busyPhotos = true; file.disabled = true; errors.replaceChildren();
+      if (entries.blocked(note.id)) { announce(entries.editPending(note.id) ? 'Mac に届いてから書き足せます' : 'ノートを送ってから書き足せます'); return; }
+      const files = Array.from(file.files || []); busyPhotos = true; busyPhotoNote = note.id; file.disabled = true; errors.replaceChildren(); refreshUpdates();
       try {
         for (let i = 0; i < files.length; i++) {
           progress.textContent = `${i + 1} / ${files.length} 枚を送っています…`;
@@ -213,7 +247,7 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
           }
         }
         progress.textContent = `${files.length} / ${files.length} 枚の処理が終わりました。`;
-      } finally { busyPhotos = false; file.disabled = entries.blocked(note.id); file.value = ''; refreshUpdates(); }
+      } finally { busyPhotos = false; busyPhotoNote = null; file.disabled = entries.blocked(note.id); file.value = ''; refreshUpdates(); }
     });
     main.append(photoLabel, file, progress, errors);
     refreshUpdates = update; update();
@@ -266,14 +300,14 @@ export async function startApp({ clientId = '', defaultPath = DEFAULT_PATH, wind
     });
     pathForm.append(pathLabel, path, save); main.append(pathForm);
     const pending = el('p'); refreshUpdates = () => {
-      pending.textContent = `未送信の追記・新しい思い出：${entries.pendingCount()} 件（端末全体：${entries.allPendingCount()} 件）。別の置き場の未送信は、道筋を元に戻して送れます。`;
+      pending.textContent = `未送信の追記・新しい思い出：${entries.pendingCount()} 件（修正も含む・端末全体：${entries.allPendingCount()} 件）。別の置き場の未送信は、道筋を元に戻して送れます。`;
     }; refreshUpdates();
     main.append(pending, button('もう一度送る', () => entries.flush()));
     main.append(el('p', `いつの書き出しか：${data.generated || 'まだ読み込んでいません'}`, 'muted'), button('書き出しを読み直す', load));
     const confirm = el('section', '', 'confirm'); confirm.hidden = true;
     main.append(button('端末に覚えたものを消す', () => {
       const count = entries.allPendingCount();
-      confirm.hidden = false; confirm.replaceChildren(el('p', `未送信の追記が ${count} 件あります（新しい思い出も含みます）。フォルダ ID と開いた状態を消します。追記・写真・新しい思い出の反映待ちと未送信、下書きは残します。`),
+      confirm.hidden = false; confirm.replaceChildren(el('p', `未送信の追記が ${count} 件あります（新しい思い出・修正も含みます）。フォルダ ID と開いた状態を消します。追記・写真・新しい思い出・修正の反映待ちと未送信、下書きは残します。`),
         button('未送信を残して消す', () => { store.clearRemembered(); confirm.hidden = true; announce('フォルダ ID と開いた状態を消しました。未送信は残しています。'); }),
         button('キャンセル', () => { confirm.hidden = true; }));
     }), confirm);

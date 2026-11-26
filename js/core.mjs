@@ -38,7 +38,7 @@ export function makeEvent(kind, noteId, value, time = Date.now(), random = globa
   const bytes = random.getRandomValues(new Uint8Array(4));
   const suffix = Array.from(bytes, byte => '0123456789abcdefghijklmnopqrstuvwxyz'[byte % 36]).join('');
   const id = `m-${at.slice(0, 10)}-${at.slice(11, 19).replaceAll(':', '')}-${suffix}`;
-  return { id, kind, note_id: noteId, ...(kind === 'text' ? { text: value } : kind === 'create' ? { title: value.title, meta: value.meta, body: value.body } : { photo: `${id}.jpg` }), at };
+  return { id, kind, note_id: noteId, ...(kind === 'text' ? { text: value } : kind === 'create' ? { title: value.title, meta: value.meta, body: value.body } : kind === 'edit' ? { meta: value.meta, body: value.body, base_meta: value.base_meta, base_body: value.base_body } : { photo: `${id}.jpg` }), at };
 }
 
 export function validEvent(event) {
@@ -47,6 +47,7 @@ export function validEvent(event) {
     && typeof event.at === 'string' && event.at.endsWith('+09:00') && Number.isFinite(Date.parse(event.at))
     && (event.kind === 'text' ? typeof event.text === 'string' && event.text.trim() && textLength(event.text) <= TEXT_LIMIT
       : event.kind === 'create' ? validCreation(event)
+        : event.kind === 'edit' ? validEdit(event)
         : event.kind === 'photo' && event.photo === `${event.id}.jpg`));
 }
 
@@ -78,12 +79,21 @@ function validDate(value, month = false) {
   return Number.isFinite(Number(parsed)) && parsed.toISOString().slice(0, 10) === day;
 }
 export function makeMemory(draft, notes = [], pending = []) {
-  const title = string(draft.title).trim(), place = string(draft.place).trim(), body = string(draft.body);
+  const title = string(draft.title).trim(), body = string(draft.body);
   const error = titleError(string(draft.title));
   if (error) throw new Error(error);
+  const meta = memoryMeta(draft), date = draft.dateKind === 'month' ? draft.month : draft.date;
+  if (textLength(body) > 10000) throw new Error('本文は 10000 字までです。');
+  const note_id = `${date}_${title}`;
+  if (notes.some(note => note.id === note_id) || pending.some(row => row.event.note_id === note_id)) throw new Error('同じ日付と題のノートがあります。題を変えてください');
+  return { note_id, title, meta, body };
+}
+export function memoryMeta(draft, allowRaw = false) {
+  const place = string(draft.place).trim();
   const month = draft.dateKind === 'month', date = month ? draft.month : draft.date;
-  if (!['day', 'month', 'range'].includes(draft.dateKind) || !validDate(date, month)) throw new Error(month ? '月を YYYY-MM の形で入力してください。' : '日付を入力してください（YYYY-MM-DD）。');
-  let label = date.replaceAll('-', '.');
+  const raw = allowRaw && draft.dateKind === 'raw';
+  if (!raw && (!['day', 'month', 'range'].includes(draft.dateKind) || !validDate(date, month))) throw new Error(month ? '月を YYYY-MM の形で入力してください。' : '日付を入力してください（YYYY-MM-DD）。');
+  let label = raw ? string(draft.rawDate) : date.replaceAll('-', '.');
   if (draft.dateKind === 'range') {
     if (!validDate(draft.end) || draft.end <= date) throw new Error('期間の終わりは、始まりより後の日にしてください。');
     const offset = date.slice(0, 7) === draft.end.slice(0, 7) ? 8 : date.slice(0, 4) === draft.end.slice(0, 4) ? 5 : 0;
@@ -95,10 +105,7 @@ export function makeMemory(draft, notes = [], pending = []) {
     const error = personError(person); if (error) throw new Error(error); return person.trim();
   });
   if (string(draft.person).trim()) throw new Error('入力中の名前を「人を足す」で足してください。');
-  if (textLength(body) > 10000) throw new Error('本文は 10000 字までです。');
-  const note_id = `${date}_${title}`;
-  if (notes.some(note => note.id === note_id) || pending.some(row => row.event.note_id === note_id)) throw new Error('同じ日付と題のノートがあります。題を変えてください');
-  return { note_id, title, meta: `${label} / ${place} / ${people.join('・')}`, body };
+  return `${label} / ${place} / ${people.join('・')}`;
 }
 function validCreation(event) {
   if (typeof event.title !== 'string' || titleError(event.title) || event.title !== event.title.trim()
@@ -106,6 +113,59 @@ function validCreation(event) {
     || typeof event.body !== 'string' || textLength(event.body) > 10000) return false;
   const date = event.note_id.slice(0, event.note_id.indexOf('_'));
   return validDate(date, date.length === 7) && event.note_id === `${date}_${event.title}`;
+}
+
+export const EDIT_BODY_LIMIT = 20000;
+export const STALE_EDIT_MESSAGE = 'Mac でノートが変わりました。下書きを捨てて、今の中身から直してください';
+
+export function editDraft(note, value, time = Date.now()) {
+  if (value) {
+    const draft = memoryDraft(value, time);
+    return { ...draft, dateKind: value.dateKind === 'raw' ? 'raw' : draft.dateKind,
+      rawDate: string(value.rawDate), base_meta: string(value.base_meta), base_body: string(value.base_body) };
+  }
+  const [rawDate = '', place = '', people = ''] = string(note.meta).split('/').map(part => part.trim());
+  const draft = { ...memoryDraft({ place, people: people === '—' ? [] : people.split(/[・、]/).map(person => person.trim()).filter(Boolean), body: note.body }, time),
+    dateKind: 'raw', rawDate, base_meta: note.meta, base_body: note.body };
+  const match = /^(\d{4}\.\d{2}(?:\.\d{2})?)(?:-(\d{2}|\d{2}\.\d{2}|\d{4}\.\d{2}\.\d{2}))?$/.exec(rawDate);
+  if (!match) return draft;
+  const start = match[1].replaceAll('.', '-'), month = start.length === 7;
+  if (!validDate(start, month) || (month && match[2])) return draft;
+  if (match[2]) {
+    const end = (match[2].length === 2 ? start.slice(0, 8) : match[2].length === 5 ? start.slice(0, 5) : '') + match[2].replaceAll('.', '-');
+    if (!validDate(end) || end <= start) return draft;
+    Object.assign(draft, { dateKind: 'range', date: start, end });
+  } else if (month) Object.assign(draft, { dateKind: 'month', month: start });
+  else Object.assign(draft, { dateKind: 'day', date: start });
+  return draft;
+}
+function editMeta(draft) {
+  const fields = draft.base_meta.split('/').map(part => part.trim());
+  let meta = memoryMeta(draft, true);
+  if (!draft.people.length && fields[2] === '—') meta += '—';
+  if (fields.length > 3) meta += ' / ' + fields.slice(3).join(' / ');
+  return meta;
+}
+export const staleEdit = (draft, note) => draft.base_meta !== note.meta || draft.base_body !== note.body;
+function editFields(draft) {
+  const date = draft.dateKind === 'raw' ? draft.rawDate : draft.dateKind === 'month' ? draft.month
+    : draft.dateKind === 'range' ? [draft.date, draft.end] : draft.date;
+  return JSON.stringify([draft.dateKind, date, draft.place.trim(), draft.people.map(person => person.trim())]);
+}
+export function makeEdit(draft, note) {
+  if (staleEdit(draft, note)) throw new Error(STALE_EDIT_MESSAGE);
+  const meta = editMeta(draft), body = string(draft.body);
+  if (textLength(body) > EDIT_BODY_LIMIT) throw new Error('本文は 20000 字までです。');
+  if (!meta.trim() || lineBreak.test(meta)) throw new Error('3 行目に改行は入れられません。');
+  const initial = editDraft({ meta: draft.base_meta, body: draft.base_body });
+  // Compare parsed fields so separator/whitespace normalization alone is not an edit.
+  if (editFields(draft) === editFields(initial) && body === draft.base_body) throw new Error('まだ何も変わっていません。');
+  return { meta, body, base_meta: draft.base_meta, base_body: draft.base_body };
+}
+function validEdit(event) {
+  return typeof event.meta === 'string' && Boolean(event.meta.trim()) && !lineBreak.test(event.meta)
+    && typeof event.body === 'string' && textLength(event.body) <= EDIT_BODY_LIMIT
+    && typeof event.base_meta === 'string' && typeof event.base_body === 'string';
 }
 
 export function memoryCandidates(notes) {

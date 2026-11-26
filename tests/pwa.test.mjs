@@ -24,6 +24,7 @@ test('every cached asset exists and allowlist includes app modules and demo only
   for (const path of paths) assert.ok(existsSync(new URL('../' + path, import.meta.url)), path);
   assert.ok(paths.includes('demo/memoir.json')); assert.ok(paths.includes('js/app.mjs'));
   assert.ok(paths.includes('js/compose-memory.mjs'));
+  assert.ok(paths.includes('js/memory-fields.mjs')); assert.ok(paths.includes('js/edit-memory.mjs'));
   assert.ok(!paths.some(path => path.includes('tests/') || path.includes('docs/')));
 });
 test('manifest is relative, standalone, Japanese, with real 192/512 and apple icons', () => {

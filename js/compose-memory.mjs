@@ -1,4 +1,5 @@
-import { memoryDraft, matchingCandidates, personError, textLength, errorMessage } from './core.mjs';
+import { memoryDraft, textLength, errorMessage } from './core.mjs';
+import { memoryField, composeMetadata } from './memory-fields.mjs';
 
 export function composeMemory({ document, window, main, el, button, entries, candidates, now, urls, resize, submitMemory, navigate, announce }) {
   let draft = entries.draft(), active = true, selecting = false, submitting = false;
@@ -7,68 +8,13 @@ export function composeMemory({ document, window, main, el, button, entries, can
   const form = el('form', '', 'memory-form'); form.noValidate = true;
   const feedback = el('p', '', 'form-message'); feedback.setAttribute('role', 'status');
   const controls = {};
-  function field(key, label, type = 'text', parent = form) {
-    const caption = el('label', label); caption.htmlFor = `memory-${key}`;
-    const input = el(type === 'textarea' ? 'textarea' : 'input');
-    input.id = caption.htmlFor; if (type !== 'textarea') input.type = type;
-    input.value = draft[key]; controls[key] = input;
-    input.addEventListener('input', () => { draft[key] = input.value; persist(); });
-    if (type === 'text') input.addEventListener('paste', event => {
-      if (/[\r\n\u2028\u2029]/.test(event.clipboardData?.getData('text') || '')) {
-        event.preventDefault(); feedback.textContent = `${label}に改行は入れられません。`;
-      }
-    });
-    parent.append(caption, input); return input;
-  }
+  const field = memoryField({ el, form, controls, getDraft: () => draft, persist, feedback });
   function persist() {
     if (submitting) return;
     if (!entries.saveDraft(draft)) feedback.textContent = '下書きを端末に保存できませんでした。画面を閉じずに、空き容量やブラウザの設定を確認してください。';
   }
   field('title', '題（必須・40 字まで）');
-  const kindLabel = el('label', '日付の選び方'); kindLabel.htmlFor = 'memory-dateKind';
-  const kind = el('select'); kind.id = kindLabel.htmlFor;
-  for (const [value, label] of [['day', '1 日'], ['month', '月だけ（日は覚えていない）'], ['range', '期間']]) {
-    const option = el('option', label); option.value = value; kind.append(option);
-  }
-  kind.value = draft.dateKind; controls.dateKind = kind; form.append(kindLabel, kind);
-  const dayFields = el('div'), monthFields = el('div'), endFields = el('div');
-  field('date', '日付・期間の始まり（必須）', 'date', dayFields);
-  field('month', '月（必須）', 'month', monthFields);
-  field('end', '期間の終わり（必須）', 'date', endFields);
-  form.append(dayFields, monthFields, endFields);
-  function dateFields() { dayFields.hidden = draft.dateKind === 'month'; monthFields.hidden = draft.dateKind !== 'month'; endFields.hidden = draft.dateKind !== 'range'; }
-  kind.addEventListener('change', () => { draft.dateKind = kind.value; dateFields(); persist(); }); dateFields();
-  const place = field('place', '場所（60 字まで）');
-  function suggestions(input, values, choose, label) {
-    const list = el('div', '', 'suggestions'); list.setAttribute('aria-label', label); form.append(list);
-    function update() {
-      list.replaceChildren();
-      for (const value of matchingCandidates(values, input.value)) list.append(button(value, () => { choose(value); list.replaceChildren(); }, 'suggestion'));
-    }
-    input.addEventListener('input', update);
-    input.addEventListener('focus', update);
-    return list;
-  }
-  const places = suggestions(place, candidates.places, value => { draft.place = place.value = value; persist(); }, '場所の候補');
-  const person = field('person', '一緒にいた人（1 人 20 字まで）');
-  const peopleSuggestions = suggestions(person, candidates.people, value => { person.value = draft.person = value; addPerson(); }, '人の候補');
-  const chips = el('div', '', 'people-chips');
-  function showPeople() {
-    chips.replaceChildren();
-    draft.people.forEach((name, index) => {
-      const chip = el('span', '', 'person-chip'), remove = button('×', () => { draft.people.splice(index, 1); persist(); showPeople(); });
-      remove.setAttribute('aria-label', `${name} を外す`); chip.append(el('span', name), remove); chips.append(chip);
-    });
-  }
-  function addPerson() {
-    const error = personError(person.value);
-    if (error) { feedback.textContent = error; return; }
-    const name = person.value.trim();
-    if (!draft.people.includes(name)) draft.people.push(name);
-    draft.person = person.value = ''; peopleSuggestions.replaceChildren(); feedback.textContent = ''; persist(); showPeople();
-  }
-  person.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addPerson(); } });
-  const add = button('人を足す', addPerson); form.append(add, chips); showPeople();
+  const { places, peopleSuggestions, showPeople, dateFields, add, chips } = composeMetadata({ el, button, form, controls, field, getDraft: () => draft, persist, feedback, candidates });
   const body = field('body', '本文（10000 字まで）', 'textarea'); body.rows = 8;
   const length = el('p', '', 'muted');
   const count = () => { length.textContent = `${textLength(body.value)} / 10000 字`; };
