@@ -7,7 +7,7 @@ iPhone で過去の思い出ノートを毎日 1 件見返して書き足す PWA
 | カテゴリ | アプリ |
 | 状態 | 公開済み（iPhone での確認待ち） |
 | 作る環境 | Mac（Dev） |
-| 公開 | https://kk-corder.github.io/app-memoir-note/ （リポジトリ `KK-corder/app-memoir-note` は公開。中身はコードと作り物のデモだけ） |
+| 公開 | https://srndshow-info.github.io/app-memoir-note/ （リポジトリ `srndshow-info/app-memoir-note` は公開。中身はコードと作り物のデモだけ） |
 
 <!-- 型の決まりは ~/Dev/_system/rules/repo_format.md §4。見出しの名前と順番を変えない -->
 
@@ -17,7 +17,7 @@ iPhone で過去の思い出ノートを毎日 1 件見返して書き足す PWA
 
 ## 使い方
 
-（公開後）Safari で `https://kk-corder.github.io/app-memoir-note/` を開き、共有 →「ホーム画面に追加」。Google でログインする。確認用は `?demo=1`（作り物のデータ）。
+（公開後）Safari で `https://srndshow-info.github.io/app-memoir-note/` を開き、共有 →「ホーム画面に追加」。Google でログインする。確認用は `?demo=1`（作り物のデータ）。
 
 今日の問いかけを読んで「思い出してから開く」を押す。本文の下から追記・写真の追加ができる。一覧では題・場所・本文を検索できる。設定の置き場は `思い出ノート/_app` が既定。Mac がこの中の `memoir.json`・写真・空の `inbox/` を用意する。
 
