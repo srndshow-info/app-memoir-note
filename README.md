@@ -13,7 +13,7 @@ iPhone で過去の思い出ノートを毎日 1 件見返して書き足す PWA
 
 ## 何か
 
-本人専用。過去の旅行・ライブの思い出ノート（Mac の WorkSpace にある）を、毎晩 21 時のリマインダーから iPhone で開き、問いかけ → 本文と写真の順に見返して、思い出したことや写真をその場で足す。足した分は Mac がノートに取り込む。要件は `~/Dev/_system/docs/20261029-思い出ノート要件.md`。
+本人専用。過去の旅行・ライブの思い出ノート（Mac の WorkSpace にある）を、毎晩 21 時のリマインダーから iPhone で開き、問いかけ → 本文と写真の順に見返して、思い出したことや写真をその場で足す。足した分は Mac がノートに取り込む。要件は `~/Dev/4_アプリ/MemoirNote/docs/20261029-思い出ノート要件.md`。
 
 ## 使い方
 
@@ -58,5 +58,5 @@ cd ~/Dev/4_アプリ && python3 -m http.server 8080 --bind 127.0.0.1   # → htt
 
 ## 状態と次の一手
 
-- 2026-11-04 作成。初版のブリーフ `docs/briefs/20261104-01-first-version.md`。Mac 側は WorkSpace への依頼書 `~/Dev/_system/docs/20261104-思い出ノート-書き出しと取り込み要件.md`。細かい TODO は `_TODO.md`
+- 2026-11-04 作成。初版のブリーフ `docs/briefs/20261104-01-first-version.md`。Mac 側は WorkSpace への依頼書 `~/Dev/4_アプリ/MemoirNote/docs/20261104-思い出ノート-書き出しと取り込み要件.md`。細かい TODO は `_TODO.md`
 - 2026-11-04 初版を実装。Node の検証を完了し、Claude の画面・差分レビュー待ち。詳細は `docs/reports/20261104-first-version.md`。コミット・公開・本番の接続確認は未実施。
