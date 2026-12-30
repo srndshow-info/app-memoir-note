@@ -13,5 +13,6 @@ Dev 共通ルール: `/Users/kakeru/Dev/_system/rules/dev.md`（Claude は作業
 ## 検証方法
 
 <!-- 実装者がそのまま実行できる形で。ブリーフの「検証方法」の既定値になる -->
-- 起動: 
-- 確認する操作: 
+- テスト・確かめ方のコマンドは `README.md` の「開発と検証」（`node --test tests/`・`node --check`・`git diff --check`）
+- 起動: `cd ~/Dev/4_アプリ && python3 -m http.server 8080 --bind 127.0.0.1` → `http://localhost:8080/MemoirNote/?demo=1`
+- 確認する操作: 画面は Claude が 390×844・844×390 とダークモードで確かめる。実際のログイン・Drive・写真の変換・ホーム画面からの起動は本人の iPhone で確かめる
