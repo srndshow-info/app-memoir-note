@@ -1,10 +1,12 @@
 import { matchingCandidates, personError } from './core.mjs';
 
 export function memoryField({ el, form, controls, getDraft, persist, feedback }) {
-  return function field(key, label, type = 'text', parent = form) {
-    const caption = el('label', label); caption.htmlFor = `memory-${key}`;
-    const input = el(type === 'textarea' ? 'textarea' : 'input');
-    input.id = caption.htmlFor; if (type !== 'textarea') input.type = type;
+  const cells = {};
+  function field(key, label, type = 'text', parent = form, placeholder = '') {
+    const cell = el('label', '', 'cell field');
+    const input = el(type === 'textarea' ? 'textarea' : 'input', '', 'field-input');
+    input.id = `memory-${key}`; if (type !== 'textarea') input.type = type;
+    if (placeholder) input.placeholder = placeholder;
     input.value = getDraft()[key]; controls[key] = input;
     input.addEventListener('input', () => { getDraft()[key] = input.value; persist(); });
     if (type === 'text') input.addEventListener('paste', event => {
@@ -12,46 +14,61 @@ export function memoryField({ el, form, controls, getDraft, persist, feedback })
         event.preventDefault(); feedback.textContent = `${label}に改行は入れられません。`;
       }
     });
-    parent.append(caption, input); return input;
+    if (type === 'textarea') { input.setAttribute('aria-label', label); cell.append(input); }
+    else cell.append(el('span', label, 'field-label'), input);
+    parent.append(cell); cells[key] = cell; return input;
   }
+  field.cells = cells;
+  return field;
 }
 
 export function composeMetadata({ el, button, form, controls, field, getDraft, persist, feedback, candidates }) {
-  const kindLabel = el('label', '日付の選び方'); kindLabel.htmlFor = 'memory-dateKind';
-  const kind = el('select'); kind.id = kindLabel.htmlFor;
-  for (const [value, label] of [['day', '1 日'], ['month', '月だけ（日は覚えていない）'], ['range', '期間']]) {
+  const cells = field.cells;
+  form.append(el('div', '日付', 'sec'));
+  const dates = el('div', '', 'list'); form.append(dates);
+  const kindCell = el('label', '', 'cell field'), kind = el('select', '', 'field-input'); kind.id = 'memory-dateKind';
+  for (const [value, label] of [['day', '1 日'], ['month', '月だけ'], ['range', '期間']]) {
     const option = el('option', label); option.value = value; kind.append(option);
   }
   kind.value = getDraft().dateKind; controls.dateKind = kind;
-  const dates = el('div'); form.append(dates); dates.append(kindLabel, kind);
-  const dayFields = el('div'), monthFields = el('div'), endFields = el('div');
-  field('date', '日付・期間の始まり（必須）', 'date', dayFields);
-  field('month', '月（必須）', 'month', monthFields);
-  field('end', '期間の終わり（必須）', 'date', endFields);
-  dates.append(dayFields, monthFields, endFields);
-  function dateFields() { dates.hidden = getDraft().dateKind === 'raw'; raw.hidden = getDraft().dateKind !== 'raw'; dayFields.hidden = getDraft().dateKind === 'month'; monthFields.hidden = getDraft().dateKind !== 'month'; endFields.hidden = getDraft().dateKind !== 'range'; }
-  const raw = el('div'); raw.append(el('p', getDraft().rawDate || '', 'meta'), button('日付を選び直す', () => { getDraft().dateKind = kind.value = 'day'; dateFields(); persist(); }));
-  form.append(raw);
+  kindCell.append(el('span', '選び方', 'field-label'), kind); dates.append(kindCell);
+  field('date', '日付', 'date', dates);
+  field('month', '月', 'month', dates);
+  field('end', '終わり', 'date', dates);
+  const raw = el('div', '', 'cell raw-date');
+  raw.append(el('span', '日付', 'field-label'), el('span', getDraft().rawDate || '', 'val'),
+    button('日付を選び直す', () => { getDraft().dateKind = kind.value = 'day'; dateFields(); persist(); }, 'link-btn'));
+  dates.append(raw);
+  const dateLabel = cells.date.querySelector('.field-label');
+  function dateFields() {
+    const value = getDraft().dateKind;
+    kindCell.hidden = value === 'raw'; raw.hidden = value !== 'raw';
+    cells.date.hidden = value === 'raw' || value === 'month'; cells.month.hidden = value !== 'month'; cells.end.hidden = value !== 'range';
+    if (dateLabel) dateLabel.textContent = value === 'range' ? '始まり' : '日付';
+  }
   kind.addEventListener('change', () => { getDraft().dateKind = kind.value; dateFields(); persist(); }); dateFields();
-  const place = field('place', '場所（60 字まで）');
+  form.append(el('div', '場所と人', 'sec'));
+  const where = el('div', '', 'list'); form.append(where);
+  const place = field('place', '場所', 'text', where);
   function suggestions(input, values, choose, label) {
-    const list = el('div', '', 'suggestions'); list.setAttribute('aria-label', label); form.append(list);
+    const list = el('div', '', 'chips suggestions'); list.setAttribute('aria-label', label); form.append(list);
     function update() {
       list.replaceChildren();
-      for (const value of matchingCandidates(values, input.value)) list.append(button(value, () => { choose(value); list.replaceChildren(); }, 'suggestion'));
+      for (const value of matchingCandidates(values, input.value)) list.append(button(value, () => { choose(value); list.replaceChildren(); }, 'chip suggestion'));
     }
     input.addEventListener('input', update);
     input.addEventListener('focus', update);
     return list;
   }
   const places = suggestions(place, candidates.places, value => { getDraft().place = place.value = value; persist(); }, '場所の候補');
-  const person = field('person', '一緒にいた人（1 人 20 字まで）');
+  const who = el('div', '', 'list'); form.append(who);
+  const person = field('person', '一緒にいた人', 'text', who, '名前');
   const peopleSuggestions = suggestions(person, candidates.people, value => { person.value = getDraft().person = value; addPerson(); }, '人の候補');
-  const chips = el('div', '', 'people-chips');
+  const chipCell = el('div', '', 'cell block'), chips = el('div', '', 'chips people-chips'); chipCell.append(chips); who.append(chipCell);
   function showPeople() {
-    chips.replaceChildren();
+    chips.replaceChildren(); chipCell.hidden = !getDraft().people.length;
     getDraft().people.forEach((name, index) => {
-      const chip = el('span', '', 'person-chip'), remove = button('×', () => { getDraft().people.splice(index, 1); persist(); showPeople(); });
+      const chip = el('span', '', 'chip person-chip'), remove = button('×', () => { getDraft().people.splice(index, 1); persist(); showPeople(); }, 'chip-remove');
       remove.setAttribute('aria-label', `${name} を外す`); chip.append(el('span', name), remove); chips.append(chip);
     });
   }
@@ -63,6 +80,6 @@ export function composeMetadata({ el, button, form, controls, field, getDraft, p
     getDraft().person = person.value = ''; peopleSuggestions.replaceChildren(); feedback.textContent = ''; persist(); showPeople();
   }
   person.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addPerson(); } });
-  const add = button('人を足す', addPerson); form.append(add, chips); showPeople();
+  const add = button('人を足す', addPerson, 'link-btn'); cells.person.append(add); showPeople();
   return { places, peopleSuggestions, showPeople, dateFields, add, chips };
 }

@@ -28,14 +28,14 @@ async function boot({ dom = makeDOM(), data = structuredClone(fixture), resize =
   const app = await startApp({ ...dom, now, resize, registerWorker: false, fetcher: server ? server.fetcher : fetcher });
   return { ...dom, app, data, requests };
 }
-async function openCreate(page) { await page.$('tab-list').click(); await page.button('＋ 新しい思い出').click(); }
+async function openCreate(page) { await page.$('tab-list').click(); await page.$('add-memory').click(); }
 async function fill(page, key, value) { const input = page.$(`memory-${key}`); input.value = value; await input.emit(key === 'dateKind' ? 'change' : 'input'); }
 const submit = page => page.$('main').querySelector('form').emit('submit');
 
 test('create form navigation restores search/scroll, today uses Japan, demo candidates and chips use textContent', async () => {
   const page = await boot(); await page.$('tab-list').click();
   page.$('search').value = '空想'; await page.$('search').emit('input'); page.$('main').scrollTop = 173;
-  await page.button('＋ 新しい思い出').click(); assert.equal(page.$('memory-date').value, '2026-11-09');
+  await page.$('add-memory').click(); assert.equal(page.$('memory-date').value, '2026-11-09');
   await fill(page, 'place', '架');
   assert.equal(page.$('main').querySelectorAll('.suggestion')[0].textContent, '架空の月色広場');
   await page.button('架空の月色広場').click(); assert.equal(page.$('memory-place').value, '架空の月色広場');
@@ -44,7 +44,7 @@ test('create form navigation restores search/scroll, today uses Japan, demo cand
   await fill(page, 'person', '<img onerror=x>'); await page.button('人を足す').click();
   assert.equal(page.$('main').querySelectorAll('.person-chip').length, 2); assert.equal(page.$('main').querySelectorAll('img').length, 0);
   await page.$('main').querySelector('.person-chip').querySelector('button').click(); assert.equal(page.app.entries.draft().people.length, 1);
-  await page.button('‹ 一覧へ戻る').click(); assert.equal(page.$('main').scrollTop, 173); assert.equal(page.$('search').value, '空想');
+  await page.button('‹ 一覧').click(); assert.equal(page.$('main').scrollTop, 173); assert.equal(page.$('search').value, '空想');
   page.app.dispose(); assert.equal(page.live.size, 0);
 });
 test('form reports required title/date, title slash/41 chars, body 10001 and reversed range without queuing', async () => {
@@ -80,7 +80,7 @@ test('reload keeps all text draft fields but no photos; discard confirms, accept
   next.app.dispose();
   const again = await boot({ dom: makeDOM('?demo=1', next.storage) }); await again.$('tab-list').click();
   assert.ok(again.$('main').textContent.includes('再開する空想')); await openCreate(again); assert.equal(again.$('memory-title').value, '');
-  await fill(again, 'title', '捨てる下書き'); await again.button('下書きを捨てる').click(); await again.button('下書きを捨てて空にする').click();
+  await fill(again, 'title', '捨てる下書き'); await again.button('下書きを捨てる').click(); await again.button('捨てる').click();
   assert.equal(again.$('memory-title').value, ''); assert.equal(again.app.store.state.drafts.demo, undefined); again.app.dispose();
 });
 test('demo create and photos run locally with progress and no retained image content', async () => {
@@ -102,8 +102,8 @@ test('production form failure leaves create pending, blocks followups, preserves
   await page.$('main').querySelector('.note-row').click(); assert.equal(page.button('書き足す').disabled, true); assert.equal(page.$('photo-input').disabled, true);
   assert.match(page.$('main').textContent, /ノートを送ってから書き足せます/);
   page.$('append-text').value = '先行禁止'; await submit(page); page.$('photo-input').files = [{}]; await page.$('photo-input').emit('change'); assert.equal(page.app.store.state.entries.length, 1);
-  await page.$('tab-settings').click(); assert.match(page.$('main').textContent, /新しい思い出：1 件/);
-  await page.button('端末に覚えたものを消す').click(); await page.button('未送信を残して消す').click(); assert.equal(page.app.entries.pendingCount(), 1);
+  await page.$('tab-settings').click(); assert.match(page.$('main').textContent, /未送信1 件/);
+  await page.button('端末に覚えたものを消す').click(); await page.button('削除').click(); assert.equal(page.app.entries.pendingCount(), 1);
   page.app.dispose(); server.controls.failLog = false;
   const next = await boot({ dom: makeDOM('', page.storage), server }); assert.equal(next.app.entries.pendingCount(), 0);
   await next.$('tab-list').click(); await next.$('main').querySelector('.note-row').click();
@@ -132,8 +132,8 @@ test('applied swaps an open pending note to exported body without losing list po
   const row = page.app.entries.creations()[0]; page.$('main').scrollTop = 225; await page.$('main').querySelector('.note-row').click();
   page.data.notes.push({ id: row.event.note_id, title: row.event.title, date: '2026-11-09', meta: '2026.11.09 / 新しい架空広場 / 新しい友人', body: 'Mac で取り込んだ本文' }); page.data.applied.push(row.event.id);
   await page.app.load(); assert.equal(page.app.entries.creations().length, 0); assert.equal(page.$('main').querySelector('.note-body').textContent, 'Mac で取り込んだ本文');
-  assert.ok(!page.$('main').textContent.includes('Mac に届くのを待っています')); await page.button('‹ 一覧へ戻る').click(); assert.equal(page.$('main').scrollTop, 225);
-  await page.button('＋ 新しい思い出').click(); await fill(page, 'place', '新'); assert.ok(page.button('新しい架空広場')); page.app.dispose();
+  assert.ok(!page.$('main').textContent.includes('Mac に届くのを待っています')); await page.button('‹ 一覧').click(); assert.equal(page.$('main').scrollTop, 225);
+  await page.$('add-memory').click(); await fill(page, 'place', '新'); assert.ok(page.button('新しい架空広場')); page.app.dispose();
 });
 test('rejected reason stays visible after reload, copy is plain text, local delete requires confirmation and preserves other entries', async () => {
   const page = await boot(); await openCreate(page); await fill(page, 'title', '失敗した空想'); await fill(page, 'body', '写す本文'); await submit(page);
@@ -146,14 +146,14 @@ test('rejected reason stays visible after reload, copy is plain text, local dele
   await page.button('この記録を消す').click(); assert.equal(page.app.entries.creations().length, 1); await page.button('キャンセル').click(); page.app.dispose();
   const next = await boot({ dom: makeDOM('?demo=1', page.storage), data: { ...fixture, rejected: undefined } }); await next.$('tab-list').click();
   assert.match(next.$('main').textContent, /Mac で作れませんでした/); await next.$('main').querySelector('.note-row').click();
-  await next.button('この記録を消す').click(); await next.button('この記録を消して一覧へ戻る').click();
+  await next.button('この記録を消す').click(); await next.button('削除').click();
   assert.equal(next.app.entries.creations().length, 0); assert.equal(next.app.entries.forNote('別のノート').length, 1); next.app.dispose();
 });
 test('leaving during photo preparation releases images and cannot repopulate a later form', async () => {
   let finish;
   const page = await boot({ resize: () => new Promise(resolve => { finish = resolve; }) }); await openCreate(page);
   const file = page.$('memory-photos'); file.files = [{}]; const preparing = file.emit('change');
-  await page.button('‹ 一覧へ戻る').click(); await page.button('＋ 新しい思い出').click(); finish(jpeg()); await preparing;
+  await page.button('‹ 一覧').click(); await page.$('add-memory').click(); finish(jpeg()); await preparing;
   assert.equal(page.$('main').querySelectorAll('.preview').length, 0); assert.equal(page.live.size, 0); page.app.dispose();
 });
 test('navigation during create sending keeps its scope and finishes photos after create', async () => {
@@ -166,7 +166,7 @@ test('navigation during create sending keeps its scope and finishes photos after
   assert.equal(page.button('架空の月色広場').disabled, true); await page.button('架空の月色広場').click();
   assert.equal(page.app.store.state.drafts.demo, undefined);
   await page.$('tab-list').click();
-  await page.button('＋ 新しい思い出').click(); assert.equal(page.$('memory-title'), null); assert.match(page.$('notice').textContent, /送信が終わってから/);
+  await page.$('add-memory').click(); assert.equal(page.$('memory-title'), null); assert.match(page.$('toast').textContent, /送信が終わってから/);
   release(); await creating; assert.deepEqual(page.app.store.state.entries.map(row => row.event.kind), ['create', 'photo']); assert.equal(page.live.size, 0); page.app.dispose();
 });
 test('logged-out restart can recover a scoped draft and queue a create without network access', async () => {

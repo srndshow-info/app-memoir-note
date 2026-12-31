@@ -3,25 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f8f5ef">
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="思い出ノート">
   <meta name="referrer" content="no-referrer">
   <title>思い出ノート</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="./ui.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
-<body>
-  <header class="app-header"><span>思い出ノート</span><span id="mode-label"></span></header>
-  <p id="notice" role="status" aria-live="polite" hidden></p>
+<body class="has-tabbar">
+  <div id="notice" class="banner" role="alert" hidden></div>
   <main id="main" tabindex="-1" aria-label="思い出ノートの画面"></main>
-  <nav class="tabs" aria-label="画面を切り替える">
-    <button id="tab-today" type="button">今日</button>
-    <button id="tab-list" type="button">一覧</button>
-    <button id="tab-settings" type="button">設定</button>
+  <nav class="tabbar" aria-label="画面を切り替える">
+    <button id="tab-today" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.5"/></svg>今日</button>
+    <button id="tab-list" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>一覧</button>
+    <button id="tab-settings" class="tab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.6h3.4l.5 2.6 1.6.9 2.5-.9 1.7 2.9-2 1.7v1.9l2 1.7-1.7 2.9-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-2.9 2-1.7v-1.9l-2-1.7 1.7-2.9 2.5.9 1.6-.9z"/><circle cx="12" cy="12" r="3"/></svg>設定</button>
   </nav>
+  <div id="layer"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript>JavaScript を有効にして開いてください。</noscript>
   <script type="module" src="./js/main.mjs"></script>
 </body>

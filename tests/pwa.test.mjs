@@ -36,7 +36,7 @@ test('manifest is relative, standalone, Japanese, with real 192/512 and apple ic
   assert.match(read('index.html'), /apple-touch-icon/);
 });
 test('mobile CSS includes safe areas, touch sizing, readable inputs, dark mode and wrapping', () => {
-  const css = read('styles.css'); assert.match(read('index.html'), /viewport-fit=cover/);
-  for (const edge of ['top', 'right', 'bottom', 'left']) assert.ok(css.includes(`env(safe-area-inset-${edge})`));
+  const css = read('ui.css') + read('styles.css'); assert.match(read('index.html'), /viewport-fit=cover/);
+  for (const edge of ['top', 'right', 'bottom', 'left']) assert.ok(css.includes(`env(safe-area-inset-${edge}`));
   assert.match(css, /min-height: 44px/); assert.match(css, /font-size: 16px/); assert.match(css, /100dvh/); assert.match(css, /white-space: pre-wrap/); assert.match(css, /overflow-wrap: anywhere/); assert.match(css, /prefers-color-scheme: dark/);
 });

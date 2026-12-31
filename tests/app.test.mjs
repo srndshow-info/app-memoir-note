@@ -44,7 +44,7 @@ test('list sorting, body/meta/title search, detail, and scroll restoration use r
   const search = page.$('search'); search.value = '青いベンチ'; await search.emit('input'); assert.equal(main.querySelectorAll('.note-row').length, 1);
   main.scrollTop = 217; await main.querySelector('.note-row').click();
   assert.ok(main.textContent.includes(todayNote.body)); assert.ok(main.textContent.includes(todayNote.hook)); assert.equal(page.button('思い出してから開く'), undefined);
-  await page.button('‹ 一覧へ戻る').click(); assert.equal(main.scrollTop, 217); assert.equal(page.$('search').value, '青いベンチ');
+  await page.button('‹ 一覧').click(); assert.equal(main.scrollTop, 217); assert.equal(page.$('search').value, '青いベンチ');
   for (const value of ['空想の友人ナギ', todayNote.title]) { page.$('search').value = value; await page.$('search').emit('input'); assert.equal(main.querySelectorAll('.note-row').length, 1); }
   page.app.dispose();
 });
@@ -81,9 +81,9 @@ test('missing hook/photos/today/note are safe and hook fallback works', async ()
 test('cache reset confirms count and preserves unsent text by default', async () => {
   const page = await boot(); page.app.entries.record(todayNote.id, '未送信'); page.app.store.state.opened.example = true; page.app.store.save();
   await page.$('tab-settings').click(); await page.button('端末に覚えたものを消す').click();
-  assert.match(page.$('main').textContent, /未送信の追記が 1 件あります/);
+  assert.match(page.$('layer').textContent, /未送信 1 件/);
   assert.equal(page.app.store.state.opened.example, true);
-  await page.button('未送信を残して消す').click();
+  await page.button('削除').click();
   assert.equal(page.app.entries.pendingCount(), 1); assert.deepEqual(page.app.store.state.opened, {});
   assert.equal(JSON.parse(page.storage.get(STORAGE_KEY)).entries.length, 1); page.app.dispose();
 });

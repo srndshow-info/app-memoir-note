@@ -1,95 +1,155 @@
-:root {
-  color-scheme: light dark;
-  --bg: #f8f5ef; --surface: #fffdf9; --text: #302f29; --muted: #67675d;
-  --accent: #3f6153; --on-accent: #ffffff; --line: #d9d9cd; --soft: #e8ede5;
-  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif;
-  color: var(--text); background: var(--bg); font-size: 16px;
-}
-* { box-sizing: border-box; }
-body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-button, input, textarea, select { font: inherit; color: inherit; min-width: 0; max-width: 100%; }
-button, input, select, .file-button { min-height: 44px; }
-button { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 11px 16px; cursor: pointer; overflow-wrap: anywhere; }
-button:disabled { opacity: .55; cursor: default; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-input, textarea, select { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface); font-size: 16px; }
-textarea { resize: vertical; min-height: 140px; }
-label { display: block; margin: 16px 0 8px; font-weight: 600; }
-[hidden] { display: none !important; }
-.app-header { display: flex; flex: none; justify-content: space-between; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); font-weight: 600; letter-spacing: .08em; }
-#mode-label { font-size: 13px; color: var(--muted); }
-#notice { flex: none; margin: 0; padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); background: var(--soft); overflow-wrap: anywhere; max-height: 24dvh; overflow-y: auto; }
-main { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior-y: contain; padding: 28px max(22px, env(safe-area-inset-right)) 36px max(22px, env(safe-area-inset-left)); overflow-wrap: anywhere; scrollbar-gutter: stable; }
-main > * { max-width: 680px; margin-left: auto; margin-right: auto; }
-main > button { display: block; margin-top: 14px; margin-bottom: 14px; }
-h1 { font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif; font-size: clamp(25px, 6.8vw, 34px); line-height: 1.5; margin-top: 12px; margin-bottom: 8px; font-weight: 600; }
-h2 { font-size: 15px; font-weight: 600; }
-p { line-height: 1.7; }
-.eyebrow, .reason, .date, .muted { color: var(--muted); font-size: 14px; }
-.eyebrow { margin-top: 0; letter-spacing: .12em; }
-.date { margin-top: 4px; }
-.reason { margin-bottom: 8px; }
-.hook { font-size: clamp(25px, 7vw, 34px); line-height: 1.85; margin-top: 44px; margin-bottom: 40px; white-space: pre-wrap; }
-.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.reveal { width: 100%; }
-.banner, .small-hook { padding: 14px; border-radius: 10px; background: var(--soft); font-size: 14px; }
-.meta { color: var(--muted); padding-bottom: 20px; border-bottom: 1px solid var(--line); white-space: pre-wrap; }
-.note-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; }
-.note-list { display: grid; gap: 12px; padding-bottom: 16px; }
-.note-row { display: grid; gap: 6px; width: 100%; text-align: left; padding: 18px; }
-.note-row strong { font-size: 18px; font-weight: 600; }
-.back { margin-left: 0; }
-.updates { margin-top: 20px; }
-.append { margin: 16px 0; padding: 4px 16px; background: var(--soft); border-radius: 12px; }
-.photo-strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px 0; min-width: 0; }
-.photo-tile { flex: 0 0 78%; max-width: 320px; height: 220px; padding: 0; overflow: hidden; scroll-snap-align: start; }
+/* 思い出ノートだけの見た目。部品と決まりは ui.css（~/Dev/_system/templates/pwa-ui から写した）。
+   色・角丸・寸法は ui.css の変数だけで書く（色の値をここに書かない。ダークと data-theme が崩れる） */
+
+/* ---- 骨組み: 上の帯（#notice）と、中だけがスクロールする main。下のタブは ui.css の .tabbar ---- */
+html, body { height: 100%; }
+body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; overflow-wrap: anywhere; }
+main:focus { outline: none; }
+.banner { flex: none; position: relative; padding-right: 44px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.4; max-height: 30dvh; overflow-y: auto; cursor: pointer; }
+.banner::after { content: "×"; position: absolute; right: 16px; bottom: 9px; font-size: 20px; line-height: 1; color: var(--label3); }
+.banner:not([hidden]) ~ main .top { padding-top: 0; }
+.icon { display: contents; }
+.demo-badge { font-size: 12px; color: var(--orange); padding-left: 8px; white-space: nowrap; }
+
+/* 開いて読む画面・入力の画面の帯: 小さい題。下へ読み進めても戻る・直すに届くよう上に残す */
+.top.bar { position: sticky; top: 0; z-index: 10; background: var(--bar); border-bottom: .5px solid var(--sep); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.bar-nav { display: grid; grid-template-columns: 1fr minmax(0, 2fr) 1fr; }
+.bar-nav > :first-child { justify-self: start; }
+.bar-nav > :last-child { justify-self: end; }
+.bar-nav .nav-right { margin-left: 0; }
+
+/* ---- 今日（開く前）: 問いかけが主役。余白を広く取り、下に「思い出してから開く」 ---- */
+/* 上に日付と題、真ん中に問いかけ、親指の届く下にボタン。入りきらない横向きではそのまま下へスクロールする */
+main.prompt-page { display: flex; flex-direction: column; }
+main.prompt-page > * { flex: none; }
+main.prompt-page > .prompt { flex: 1 0 auto; display: flex; flex-direction: column; }
+main.prompt-page > .reveal, main.prompt-page > .loading { margin-bottom: 24px; }
+.prompt { padding: 20px 32px 0; }
+.prompt .hook, .prompt .hook-skels { margin-top: auto; margin-bottom: auto; padding: 32px 0 88px; }
+.stale { font-size: 13px; color: var(--orange); line-height: 1.4; margin-bottom: 10px; }
+.reason { font-size: 13px; font-weight: 600; color: var(--label2); letter-spacing: .04em; }
+.prompt-title { font-size: 20px; font-weight: 600; line-height: 1.35; margin-top: 6px; }
+.prompt-date { font-size: 15px; color: var(--label2); margin-top: 2px; }
+.hook { font-size: 27px; font-weight: 500; line-height: 1.55; letter-spacing: .02em; white-space: pre-wrap; text-wrap: balance; word-break: auto-phrase; line-break: strict; }
+.reveal { display: block; width: calc(100% - 32px); max-width: 420px; min-height: 50px; margin: 0 auto; border-radius: 25px; font-size: 17px; }
+/* 読み込み中は、同じ形（題・問いかけ 2 行・ボタン）で待たせる */
+.prompt.loading .reason-skel { width: 26%; }
+.prompt.loading .title-skel { width: 52%; height: 18px; margin-top: 12px; }
+.prompt.loading .hook-skel { width: 90%; height: 26px; border-radius: 8px; }
+.prompt.loading .hook-skel.short { width: 55%; margin-top: 16px; }
+.reveal-skel { width: calc(100% - 32px); max-width: 420px; height: 50px; border-radius: 25px; margin: 0 auto; }
+
+/* ---- 開いたあと: 写真を大きく（枠を先に取る）→ 題 → 本文 ---- */
+.reading { padding-top: 12px; }
+.photo-strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; padding: 0 16px; scrollbar-width: none; }
+.photo-strip::-webkit-scrollbar { display: none; }
+.photo-tile { flex: 0 0 86%; aspect-ratio: 4 / 3; max-height: 62dvh; padding: 0; overflow: hidden; border-radius: var(--radius-list); background: var(--fill); color: transparent; font-size: 13px; scroll-snap-align: start; }
+.photo-strip.single .photo-tile { flex-basis: 100%; }
+.photo-tile:not(.failed):not(:has(img)) { animation: skel-pulse 1.4s ease-in-out infinite; }
+.photo-tile.failed { color: var(--label2); padding: 0 16px; }
 .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.compose, .settings-group { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 24px; }
-.compose button, .settings-group button { width: 100%; }
-.compose .muted { margin: 4px 0; text-align: right; }
-.form-message { color: var(--text); white-space: pre-wrap; }
+.note-head { padding: 18px 32px 0; }
+.note-head .stale { margin-bottom: 6px; }
+.note-title { font-size: 26px; font-weight: 700; line-height: 1.3; margin-top: 4px; }
+.meta { font-size: 15px; color: var(--label2); line-height: 1.45; margin-top: 6px; white-space: pre-wrap; }
+.edit-hint { padding: 6px 0 0; }
+.edit-hint:empty { display: none; }
+.hook-quote { margin: 14px 32px 0; font-size: 15px; line-height: 1.5; color: var(--label2); }
+.hook-label { font-size: 13px; font-weight: 600; margin-right: 8px; }
+/* 本文の文字はここ 1 か所だけで決める（明朝は本文だけ。2026-12-31 作業指示書の追記） */
+.note-body { font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-size: 17px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reading > .note-body { margin: 16px 16px 0; padding: 18px 16px 22px; background: var(--cell); border-radius: var(--radius-list); }
+.reading > .note-body:empty { display: none; }
+/* 開いた後の形（写真の枠・題・本文）で待たせる */
+.photo-tile.skel { height: auto; border-radius: var(--radius-list); }
+.reading.loading .reason-skel { width: 26%; }
+.reading.loading .title-skel { width: 60%; height: 22px; margin-top: 12px; }
+.reading.loading .meta-skel { width: 72%; margin-top: 12px; }
+.body-skel { margin: 16px 16px 0; padding: 22px 16px; background: var(--cell); border-radius: var(--radius-list); }
+.body-skel .skel + .skel { margin-top: 18px; }
+.body-skel .skel:last-child { width: 60%; }
+.reveal-in { animation: reveal-in .45s ease-out; }
+@keyframes reveal-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* 反映待ち・送れていないもの（例外だけ色を付ける） */
+.updates { padding-top: 4px; }
+.state-note { margin: 16px 16px 0; padding: 12px 16px; border-radius: var(--radius-list); background: var(--cell); color: var(--orange); font-size: 15px; line-height: 1.45; }
+.state-note.warn { color: var(--red); }
+.state-note:empty { display: none; }
+.updates > .list, .compose .list, main > .list { margin-top: 8px; }
+.updates > .footnote { padding-top: 6px; }
+.append { padding-top: 12px; padding-bottom: 12px; }
+.append .t2 { white-space: normal; margin-top: 6px; }
+.pending-photos { display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px 0; }
+.preview { flex: none; width: 96px; margin: 0; }
+.preview img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; display: block; background: var(--fill); }
+.preview figcaption { font-size: 12px; line-height: 1.3; color: var(--label2); margin-top: 4px; }
+
+/* 書き足す */
+.compose { margin-top: 12px; }
+label.sec { display: block; }
+textarea.field-input { min-height: 112px; font-size: 17px; line-height: 1.6; }
+.count { text-align: right; }
+.form-message { color: var(--red); font-size: 15px; line-height: 1.45; padding: 8px 32px 0; white-space: pre-wrap; }
 .form-message:empty { display: none; }
-.file-button { padding-top: 14px; }
-input[type=file] { padding: 10px; }
-input[type=file]::file-selector-button { min-height: 44px; font: inherit; }
-.preview { margin: 16px 0; }
-.preview img { width: 120px; height: 100px; object-fit: cover; border-radius: 8px; }
-figcaption { font-size: 14px; color: var(--muted); }
-.confirm { border: 1px solid var(--line); padding: 16px; border-radius: 12px; }
-.confirm button { margin: 6px; }
-.memory-form { min-width: 0; padding-bottom: 35dvh; }
-.memory-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
-.edit-form textarea { scroll-margin-block: 24px; }
-.edit-form .confirm button { max-width: calc(100% - 12px); }
-.memory-form > button { display: block; width: 100%; margin-top: 16px; }
-.memory-form input, .memory-form select { min-width: 0; width: 100%; }
-.suggestions { display: grid; gap: 4px; margin-top: 6px; scroll-margin-block: 16px; }
-.suggestion { text-align: left; width: 100%; background: var(--soft); }
-.people-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.person-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding-left: 12px; border-radius: 12px; background: var(--soft); }
+.cell-btn:disabled { color: var(--label3); }
+.file-cell { cursor: pointer; }
+.file-cell:has(.file-input:disabled) { color: var(--label3); cursor: default; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
+/* ---- 一覧: 写真が主の行（左に正方形の写真、1 行目に題、2 行目に日付と場所） ---- */
+.note-row { min-height: 72px; }
+.note-list .thumb { width: 56px; height: 56px; border-radius: 8px; background: var(--fill); }
+.note-list.with-thumb > .cell + .cell::before { left: 84px; }
+.note-row .t1 { font-weight: 600; }
+.note-row .pending-memory { color: var(--orange); white-space: normal; }
+.note-row .pending-memory.warn { color: var(--red); }
+.thumb.waiting, .note-list .thumb.skel { animation: skel-pulse 1.4s ease-in-out infinite; }
+
+/* ---- 新しい思い出・直す ---- */
+.memory-form { padding-top: 8px; padding-bottom: 35dvh; min-width: 0; }
+.memory-form > .list:first-of-type { margin-top: 8px; }
+/* 「作る」「直す」は上の帯にあるので、入力の誤りは帯のすぐ下に残して見せる */
+.memory-form .form-message { position: sticky; top: calc(var(--safe-t) + var(--row)); z-index: 9; background: var(--bg); padding-bottom: 8px; }
+.memory-form .state-note { margin-top: 8px; }
+.memory-fields { border: 0; min-width: 0; }
+.memory-form .list + .list, .memory-form .suggestions + .list { margin-top: 20px; }
+.cell.field .link-btn { flex: none; padding: 0 0 0 8px; }
+.raw-date .field-label { width: auto; }
+.cell.raw-date .val { flex: 1; min-width: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+.raw-date .link-btn { flex: none; padding-right: 0; }
+.suggestions { margin: 8px 16px 0; }
+.suggestions:empty { display: none; }
+.chip.suggestion, .person-chip { min-height: 44px; border-radius: 22px; }
+.person-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding-right: 2px; }
 .person-chip > span { min-width: 0; overflow-wrap: anywhere; }
-.person-chip button { flex: none; min-width: 44px; }
-.memory-photos { display: flex; flex-wrap: wrap; gap: 12px; }
-.memory-photos .preview { display: grid; gap: 4px; width: 120px; max-width: 100%; }
-.memory-photos img { max-width: 100%; }
-.pending-memory { color: var(--accent); font-size: 14px; }
-.tabs { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--line); background: var(--surface); padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-.tabs button { border: 0; background: transparent; font-size: 15px; }
-.tabs button[aria-current=page] { background: var(--soft); color: var(--accent); font-weight: 700; }
-.photo-viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; background: #151815; color: white; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.chip-remove { flex: none; min-width: 40px; min-height: 44px; color: var(--label2); font-size: 18px; }
+.memory-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.memory-photos .preview { position: relative; width: 88px; }
+.memory-photos .preview img { width: 88px; height: 88px; }
+.preview-remove { position: absolute; top: -4px; right: -4px; width: 44px; height: 44px; padding: 7px; border-radius: 50%; background: var(--cell); background-clip: content-box; color: var(--label); font-size: 17px; line-height: 1; }
+.preview-remove:disabled { color: var(--label3); }
+
+/* ---- 設定 ---- */
+.cell .val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- 写真を大きく見る画面（この上には何も重ねない） ---- */
+.photo-viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--label); }
 .photo-viewer[open] { display: flex; flex-direction: column; }
-.photo-viewer::backdrop { background: #151815; }
-.viewer-image { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.photo-viewer::backdrop { background: var(--bg); }
+.viewer-image { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + var(--row)) var(--safe-r) 0 var(--safe-l); color: var(--label2); font-size: 15px; }
 .viewer-image img { width: 100%; height: 100%; object-fit: contain; }
-.viewer-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 10px; }
-.viewer-bar button { font-size: 14px; padding: 10px; color: white; background: #303630; border-color: #747c74; }
-.viewer-bar span { font-size: 14px; white-space: nowrap; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #1b201d; --surface: #242b26; --text: #eceee8; --muted: #b5bfb4; --accent: #bdd8c4; --on-accent: #173022; --line: #465046; --soft: #2f3b32; }
-}
+.viewer-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 4px calc(var(--safe-r) + 8px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 8px); }
+.viewer-count { font-size: 15px; color: var(--label2); font-variant-numeric: tabular-nums; }
+.viewer-close { position: absolute; top: calc(var(--safe-t) + 4px); right: calc(var(--safe-r) + 8px); }
+
+/* ---- 横向きの iPhone（高さが低い） ---- */
 @media (orientation: landscape) and (max-height: 500px) {
-  .app-header { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; }
-  main { padding-top: 16px; }
-  .hook { margin-top: 20px; margin-bottom: 20px; }
-  .tabs { padding-top: 4px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .prompt { padding-top: 4px; }
+  .prompt .hook, .prompt .hook-skels { padding: 20px 0 24px; }
+  .photo-tile, .photo-strip.single .photo-tile, .photo-tile.skel { flex: 0 0 auto; height: 62dvh; max-height: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-in, .photo-tile, .thumb.waiting, .note-list .thumb.skel { animation: none; }
 }

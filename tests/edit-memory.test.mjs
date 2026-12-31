@@ -132,9 +132,9 @@ test('demo list edit prefill, back, dash to two people, preview and reload use l
   assert.equal(page.$('memory-title'), null); assert.match(page.$('main').textContent, /題は Mac で直せます/);
   assert.equal(page.$('memory-date').value, '2019-04-12'); assert.equal(page.$('memory-place').value, '架空の紙浜');
   assert.equal(page.$('memory-body').value, notes[0].body); assert.ok(page.button('直す').disabled);
-  await page.button('‹ ノートへ戻る').click(); assert.equal(page.$('main').querySelector('.note-body').textContent, notes[0].body);
+  await page.button('‹ ノート').click(); assert.equal(page.$('main').querySelector('.note-body').textContent, notes[0].body);
   await page.button('直す').click(); await addPerson(page, 'A'); await addPerson(page, 'B'); await submit(page);
-  assert.match(page.$('main').querySelectorAll('.confirm').at(-1).textContent, /3 行目（前）.*—.*3 行目（後）.*A・B/s);
+  assert.match(page.$('layer').textContent, /3 行目（前）.*—.*3 行目（後）.*A・B/s);
   await page.button('やめる').click(); assert.equal(page.app.entries.forNote(notes[0].id).length, 0);
   await send(page); assert.equal(page.$('main').querySelector('.meta').textContent, '2019.04.12 / 架空の紙浜 / A・B');
   assert.match(page.$('main').textContent, /Mac に届くのを待っています/); assert.equal(page.app.entries.pendingCount(), 0);
@@ -167,10 +167,10 @@ test('draft restores exact multiline body, shortened confirmation uses codepoint
   const next = await boot({ dom: makeDOM('?demo=1', page.storage) }); await openNote(next); await next.button('直す').click();
   assert.equal(next.$('memory-body').value, value); assert.equal(next.$('memory-person').value, '打ちかけ');
   await fill(next, 'person', ''); await submit(next);
-  assert.match(next.$('main').textContent, new RegExp(`本文から ${textLength(notes[0].body) - textLength(value)} 字なくなります`));
+  assert.match(next.$('layer').textContent, new RegExp(`本文から ${textLength(notes[0].body) - textLength(value)} 字なくなります`));
   await next.button('やめる').click(); await next.button('下書きを捨てる').click();
   assert.equal(next.app.entries.editDraft(notes[0]).body, value); await next.button('キャンセル').click();
-  await next.button('下書きを捨てる').click(); await next.button('下書きを捨てて今の中身に戻す').click();
+  await next.button('下書きを捨てる').click(); await next.button('捨てる').click();
   assert.equal(next.$('memory-body').value, notes[0].body); assert.ok(next.button('直す').disabled); assert.deepEqual(next.app.store.state.editDrafts, {}); next.app.dispose();
 });
 test('Mac changes to meta or body stale the saved draft, disable sending, and discard restores current export', async () => {
@@ -180,7 +180,7 @@ test('Mac changes to meta or body stale the saved draft, disable sending, and di
     assert.match(page.$('main').textContent, /Mac でノートが変わりました/); assert.ok(page.button('直す').disabled);
     await submit(page); assert.equal(page.app.entries.forNote(note.id).length, 0);
     assert.throws(() => page.app.entries.recordEdit(note, page.app.entries.editDraft(note)), /Mac でノートが変わりました/);
-    await page.button('下書きを捨てる').click(); await page.button('下書きを捨てて今の中身に戻す').click();
+    await page.button('下書きを捨てる').click(); await page.button('捨てる').click();
     assert.equal(page.$('memory-body').value, note.body); assert.equal(page.$('main').textContent.includes('Mac でノートが変わりました'), false); page.app.dispose();
   }
 });
@@ -195,7 +195,7 @@ test('rejected edit restores export, retains record on reload, copies exact meta
   next.window.navigator.clipboard = { async writeText(value) { copied = value; } }; await next.button('直した中身を写す').click();
   assert.equal(copied, `${row.event.meta}\n\n${row.event.body}`); assert.equal(next.$('main').querySelectorAll('script').length, 0);
   await next.button('この記録を消す').click(); assert.equal(next.app.entries.forNote(notes[0].id).length, 1);
-  await next.button('キャンセル').click(); await next.button('この記録を消す').click(); await next.button('この記録を消す（確認）').click();
+  await next.button('キャンセル').click(); await next.button('この記録を消す').click(); await next.button('削除').click();
   assert.equal(next.app.entries.forNote(notes[0].id).length, 0); assert.equal(next.$('main').textContent.includes(reason), false); next.app.dispose();
 });
 test('applied edit removes durable record, displays export and unlocks both entry points', async () => {
@@ -207,8 +207,8 @@ test('applied edit removes durable record, displays export and unlocks both entr
   assert.equal(page.button('直す').disabled, false); assert.equal(page.button('書き足す').disabled, false); assert.equal(page.$('photo-input').disabled, false); page.app.dispose();
 });
 test('today can edit and return to today; pending creation never offers edit', async () => {
-  const page = await boot(); await page.button('思い出してから開く').click(); await page.button('直す').click(); await page.button('‹ ノートへ戻る').click();
-  assert.match(page.$('main').textContent, /今日の思い出/); assert.equal(page.$('tab-today').getAttribute('aria-current'), 'page');
+  const page = await boot(); await page.button('思い出してから開く').click(); await page.button('直す').click(); await page.button('‹ ノート').click();
+  assert.ok(page.$('main').textContent.includes(fixture.today.reason)); assert.equal(page.$('tab-today').getAttribute('aria-current'), 'page');
   const row = page.app.entries.recordCreate(memoryDraft({ title: '空想の新規', date: '2016-01-01' })); await page.app.entries.flush();
   await openNote(page, { title: row.event.title }); assert.equal(page.button('直す'), undefined); page.app.dispose();
 });
@@ -228,9 +228,9 @@ test('production UI retains failed edit, settings/reset count it, startup retrie
   const page = await boot({ dom, server }); await openNote(page); await page.button('直す').click(); await addPerson(page, '架空A');
   server.controls.failLog = true; await send(page); assert.equal(page.app.entries.pendingCount(), 1); assert.match(page.$('main').textContent, /未送信/);
   await page.button('もう一度送る').click(); assert.equal(page.app.entries.pendingCount(), 1);
-  await page.$('tab-settings').click(); assert.match(page.$('main').textContent, /：1 件（修正も含む/);
-  await page.button('端末に覚えたものを消す').click(); assert.match(page.$('main').textContent, /未送信の追記が 1 件.*修正/);
-  await page.button('未送信を残して消す').click(); assert.equal(page.app.entries.pendingCount(), 1); page.app.dispose();
+  await page.$('tab-settings').click(); assert.match(page.$('main').textContent, /未送信1 件/);
+  await page.button('端末に覚えたものを消す').click(); assert.match(page.$('layer').textContent, /未送信 1 件/);
+  await page.button('削除').click(); assert.equal(page.app.entries.pendingCount(), 1); page.app.dispose();
   server.controls.failLog = false; const next = await boot({ dom: makeDOM('', page.storage), server });
   await openNote(next); assert.match(next.$('main').querySelector('.meta').textContent, /架空A/);
   assert.equal(next.app.entries.pendingCount(), 0); assert.equal(server.log().entries.length, 1); next.app.dispose();

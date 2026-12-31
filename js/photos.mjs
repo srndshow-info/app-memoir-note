@@ -30,6 +30,29 @@ export async function shrinkPhoto(file, { document = globalThis.document, Image 
   }
 }
 
+// 一覧の小さな正方形。読めない写真は null、縮められない写真（描けない形式など）は元の写真をそのまま返す
+export async function thumbnailURL(blob, { document = globalThis.document, Image = globalThis.Image, urls = globalThis.URL, size = 120 } = {}) {
+  const source = urls.createObjectURL(blob);
+  const image = new Image();
+  try {
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = source; });
+  } catch { urls.revokeObjectURL(source); return null; }
+  const width = image.naturalWidth, height = image.naturalHeight;
+  if (!(width > 0 && height > 0)) { urls.revokeObjectURL(source); return null; }
+  let canvas;
+  try {
+    const side = Math.min(width, height);
+    canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (!context) return source;
+    context.drawImage(image, (width - side) / 2, (height - side) / 2, side, side, 0, 0, size, size);
+    const small = await new Promise((resolve, reject) => canvas.toBlob(result => result ? resolve(result) : reject(new Error('縮められませんでした')), 'image/jpeg', 0.82));
+    urls.revokeObjectURL(source);
+    return urls.createObjectURL(small);
+  } catch { return source; }
+  finally { if (canvas) { canvas.width = 0; canvas.height = 0; } }
+}
+
 export function createGallery({ document, window, container, photos, loadBlob, urls = URL }) {
   let disposed = false, modal = null, index = 0, returnFocus;
   const abort = new AbortController(), loaded = new Map(), promises = new Map();
@@ -48,10 +71,10 @@ export function createGallery({ document, window, container, photos, loadBlob, u
         const blob = await loadBlob(photos[i], abort.signal);
         if (disposed) return null;
         const url = urls.createObjectURL(blob); ownedURLs.add(url); loaded.set(i, url);
-        buttons[i].replaceChildren(image(url, photos[i].name));
+        buttons[i].replaceChildren(image(url, photos[i].name)); buttons[i].className = 'photo-tile';
         return url;
       } catch (error) {
-        if (!disposed) { buttons[i].textContent = `写真 ${i + 1} を読めませんでした`; promises.delete(i); }
+        if (!disposed) { buttons[i].textContent = `写真 ${i + 1} を読めませんでした`; buttons[i].className = 'photo-tile failed'; promises.delete(i); }
         return null;
       }
     })());
@@ -67,10 +90,10 @@ export function createGallery({ document, window, container, photos, loadBlob, u
     const current = index, dialog = modal;
     const content = el('div', '写真を読み込んでいます…', 'viewer-image');
     const bar = el('div', '', 'viewer-bar');
-    const prev = el('button', '前の写真'), next = el('button', '次の写真'), dismiss = el('button', '閉じる');
+    const prev = el('button', '前の写真', 'nav-btn'), next = el('button', '次の写真', 'nav-btn'), dismiss = el('button', '閉じる', 'nav-btn bold viewer-close');
     prev.type = next.type = dismiss.type = 'button'; prev.disabled = next.disabled = photos.length < 2;
     prev.addEventListener('click', () => show(index - 1)); next.addEventListener('click', () => show(index + 1)); dismiss.addEventListener('click', close);
-    bar.append(prev, el('span', `${index + 1} / ${photos.length}`), next, dismiss);
+    bar.append(prev, el('span', `${index + 1} / ${photos.length}`, 'viewer-count'), next, dismiss);
     dialog.replaceChildren(content, bar); dismiss.focus();
     const url = loaded.get(index) || await load(index);
     if (modal !== dialog || index !== current) return;
