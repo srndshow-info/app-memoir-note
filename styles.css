@@ -57,8 +57,8 @@ main.prompt-page > .reveal, main.prompt-page > .loading { margin-bottom: 24px; }
 .edit-hint:empty { display: none; }
 .hook-quote { margin: 14px 32px 0; font-size: 15px; line-height: 1.5; color: var(--label2); }
 .hook-label { font-size: 13px; font-weight: 600; margin-right: 8px; }
-/* 本文の文字はここ 1 か所だけで決める（明朝は本文だけ。2026-12-31 作業指示書の追記） */
-.note-body { font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-size: 17px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 本文の文字はここ 1 か所だけで決める。前と同じシステムの文字（明朝にしたのは Claude の読み違い。2026-12-31 本人「違和感ある」で戻した） */
+.note-body { font-size: 17px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reading > .note-body { margin: 16px 16px 0; padding: 18px 16px 22px; background: var(--cell); border-radius: var(--radius-list); }
 .reading > .note-body:empty { display: none; }
 /* 開いた後の形（写真の枠・題・本文）で待たせる */

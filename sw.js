@@ -1,4 +1,4 @@
-const CACHE = 'memoir-note-shell-v4';
+const CACHE = 'memoir-note-shell-v5';
 const ROOT = new URL('./', self.location.href);
 const SHELL = [
   'index.html', 'ui.css', 'styles.css', 'ui.js', 'config.js', 'manifest.webmanifest',
